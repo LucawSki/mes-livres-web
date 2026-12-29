@@ -4,7 +4,7 @@ const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '
 const flat = s => norm(s).replace(/[^a-z0-9]+/g, ' ').trim();
 const ART = /^(?:le|la|les|l|un|une|des|the|a|an|el|los|las|der|die|das|il|lo) /, art = s => s.replace(ART, '');
 // Mentions d'édition qui ne changent pas le livre.
-const NOISE = /\b(?:edition|editions|edition (?:collector|speciale|limitee|poche|integrale|francaise|originale)|collector|poche|format poche|grand format|broche|relie|roman|romans|nouvelle edition|texte integral|version (?:francaise|integrale)|francais|french edition|ebook|livre audio|folio|j ai lu|le livre de poche|pocket|a novel|novel|romance|dark romance|new romance|thriller|best ?seller)\b/g;
+const NOISE = /\b(?:edition|editions|edition (?:collector|speciale|limitee|poche|integrale|francaise|originale)|collector|poche|format poche|grand format|broche|relie|roman|romans|nouvelle edition|texte integral|version (?:francaise|integrale)|francais|french edition|ebook|e book|version numerique|livre audio|folio|j ai lu|le livre de poche|pocket|a novel|novel|romance|dark romance|new romance|thriller|best ?seller)\b/g;
 const VOL = /^(.*?)[\s,;:–—\-(\[/]*\b(?:tome|t\.?|vol(?:ume)?\.?|livre|book|episode|#)\s*(\d{1,3}(?:[.,]\d)?|[ivx]{1,5})(?![a-z0-9])[\s).:,\]–—\-/]*(.*)$/i, ROM = { i: 1, v: 5, x: 10 };
 const n0 = x => /^\d/.test(x) ? +x.replace(',', '.') : [...x.toLowerCase()].reduce((s, c, i, a) => s + (ROM[c] < (ROM[a[i + 1]] || 0) ? -ROM[c] : ROM[c]), 0);
 const clean = s => art(flat(s).replace(NOISE, ' ').replace(/\s+/g, ' ').trim()) || art(flat(s));
@@ -37,5 +37,14 @@ function same(a, b) {
 }
 /** Lit un prix écrit « 7,90 € », « 7.90 » ou 7.9. Rend 0 si ce n'est pas un prix. */
 const cash = x => { const m = String(x ?? '').replace(/[\s\u00a0\u202f]/g, '').match(/^\D{0,4}(\d+(?:[.,]\d{1,2})?)(?!\d)/); const v = m ? Math.round(parseFloat(m[1].replace(',', '.')) * 100) / 100 : 0; return v > 0 && v < 2000 ? v : 0; };
-window.TITRES = { cash, norm, flat, parse, same, who };
+// Agendas, coloriages, carnets, jeux… : ce ne sont pas des livres à lire.
+const JUNK = /\b(agendas?|calendriers?|coloriages?|a colorier|colouring|coloring|planners?|bullet journal|organiseur|semainier|(?:mon journal intime|journal (?:de bord|de lecture|de gratitude|a remplir|a completer))|carnets? (?:de (?:notes|lecture|dessin|bord|voyage|suivi|sante|croquis|recettes|mots de passe|vocabulaire)|ligne|a points|secret)|cahiers? (?:d'?|de )?(?:activites?|exercices?|vacances|ecriture|autocollants|coloriages?|jeux|notes|lignes)|notebook|sketchbook|mots (?:meles|croises|fleches|codes)|sudokus?|autocollants?|gommettes|stickers?|escape (?:game|box)|jeu de cartes|cartes? a gratter|puzzles?|poster|livre d'or|partitions?|fiche de lecture|analyse (?:complete|de l'oeuvre|litteraire)|resume (?:detaille|complet|et analyse)|guide de lecture|profil d'une oeuvre|summary|study guide|workbook|extrait(?:s)? (?:gratuit|offert)s?|annales|manuel scolaire|livre de recettes officiel|recettes officielles)\b/;
+const junk = b => JUNK.test(norm(b.title).replace(/[-_]/g, ' ')) || /agenda|calendrier|coloriage/.test(norm(b.publisher || ''));
+/** Titre propre : « Saga - Tome 02 Titre - e-book » devient « Saga, tome 2 : Titre ». */
+function fancy(t) {
+  let s = String(t || '').replace(/\s*[([-]?\s*(?:version )?e-?book\s*[)\]]?\s*$/i, '').replace(/\s*[([](?:e-?book|dark romance|new romance|roman|français|french edition)[)\]]/gi, '').replace(/[.\s]+$/, '').trim();
+  if (s.length > 3 && s === s.toUpperCase() && /[A-ZÀ-Ý]{4}/.test(s)) s = s[0] + s.slice(1).toLowerCase();
+  const m = s.match(/^(.+?)[\s,;:–—\-([/]+(?:tome|t\.?|vol(?:ume)?\.?)\s*(\d{1,3}(?:[.,]\d)?)(?![\d.,]*\d)[\s).:,\]–—\-/]*(.*)$/i); if (m) { const b = m[1].trim(), u = m[3].trim(); s = `${b}, tome ${+m[2].replace(',', '.')}${u && flat(u) !== flat(b) ? ' : ' + u : ''}`; } return s || String(t || '');
+}
+window.TITRES = { junk, fancy, cash, norm, flat, parse, same, who };
 }

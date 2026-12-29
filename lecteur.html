@@ -1,0 +1,15 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Lecture d'images</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net;connect-src https://cdn.jsdelivr.net https://fastly.jsdelivr.net data: blob:;worker-src blob:;img-src blob: data:">
+</head><body><script>
+// Page isolée (sandbox) : lit les codes-barres (ZXing) et le texte des couvertures (Tesseract) sur l'appareil.
+const got = {}, lib = (u, i) => got[u] ||= new Promise((ok, ko) => { const s = document.createElement('script'); s.src = u; s.integrity = i; s.crossOrigin = 'anonymous'; s.onload = ok; s.onerror = () => { delete got[u]; ko(Error('module absent')); }; document.head.append(s); });
+const code = async img => { await lib('https://cdn.jsdelivr.net/npm/zxing-wasm@2.2.0/dist/iife/reader/index.js', 'sha384-ORNjogcRMJwz3SxEKsqA1Lh0P5UhEDmCpZ0s7Rl+fJgeKesLHqqP56lbOkY4RjRH'); return (await ZXingWASM.readBarcodes(img, { formats: ['EAN-13'], tryHarder: true, tryRotate: true, maxNumberOfSymbols: 4 })).map(x => x.text); };
+let W; const text = async img => {
+  await lib('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js', 'sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F');
+  W ||= Tesseract.createWorker('fra', 1, { cacheMethod: 'none' }); const w = await W, c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d'); x.putImageData(img, 0, 0);
+  await w.setParameters({ tessedit_pageseg_mode: '11' }); const L = []; for (const inv of [0, 1]) { if (inv) { x.globalCompositeOperation = 'difference'; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); } const r = await w.recognize(c); for (const l of r.data.lines || []) { const t = l.text.trim(); if (l.confidence > 45 && /\p{L}{2}/u.test(t)) L.push({ t, y: l.bbox.y0, z: (l.bbox.y1 - l.bbox.y0) / img.height, c: l.confidence }); } }
+  return L;
+};
+addEventListener('message', async e => { if (e.source !== parent) return; const { id, k, img } = e.data || {}; if (!id) return; let r = null; try { if (k === 'code') r = await code(img); else if (k === 'text') r = await text(img); else await lib('https://cdn.jsdelivr.net/npm/zxing-wasm@2.2.0/dist/iife/reader/index.js', 'sha384-ORNjogcRMJwz3SxEKsqA1Lh0P5UhEDmCpZ0s7Rl+fJgeKesLHqqP56lbOkY4RjRH'); } catch (x) { console.warn(x.message); } parent.postMessage({ id, r }, '*'); });
+parent.postMessage({ ready: 1 }, '*');
+</script></body></html>

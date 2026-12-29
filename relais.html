@@ -1,0 +1,11 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Relais Google Livres</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline' https://www.google.com/books/feeds/">
+</head><body><script>
+// Page isolée (sandbox) : elle interroge le catalogue public de Google Livres sans jamais voir la bibliothèque.
+addEventListener('message', e => {
+  if (e.source !== parent) return; const { id, q } = e.data || {}; if (!id || typeof q !== 'string') return;
+  const c = 'r' + id, s = document.createElement('script'), end = r => { if (!window[c]) return; clearTimeout(t); window[c] = null; s.remove(); parent.postMessage({ id, r }, '*'); }, t = setTimeout(() => end(null), 8000);
+  window[c] = j => end(JSON.stringify(j)); s.onerror = () => end(null);
+  s.src = 'https://www.google.com/books/feeds/volumes?alt=json-in-script&callback=' + c + '&' + q; document.head.append(s);
+}); parent.postMessage({ ready: 1 }, '*');
+</script></body></html>

@@ -5,7 +5,7 @@
 <title>Mes livres</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="description" content="Ma bibliothèque, mes lectures et mes ebooks.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self';script-src 'self';style-src 'self' 'unsafe-inline';img-src 'self' https: blob: data:;media-src 'self' blob: https://archive.org https://*.archive.org;font-src 'self' blob: data:;connect-src 'self' blob: data: https://openlibrary.org https://itunes.apple.com https://www.googleapis.com https://catalogue.bnf.fr https://archive.org https://*.archive.org;worker-src 'self' blob:;object-src 'none';base-uri 'self';form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self';script-src 'self';style-src 'self' 'unsafe-inline';img-src 'self' https: blob: data:;media-src 'self' blob: https://archive.org https://*.archive.org;font-src 'self' blob: data:;connect-src 'self' blob: data: https://openlibrary.org https://itunes.apple.com https://www.googleapis.com https://catalogue.bnf.fr https://archive.org https://*.archive.org;worker-src 'self' blob:;frame-src 'self';object-src 'none';base-uri 'self';form-action 'none'">
 <meta name="theme-color" content="#6f1231">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -43,6 +43,8 @@ header{background:var(--wine);color:#fff}
 .top{max-width:900px;margin:auto;padding:14px 16px 0;display:flex;align-items:center;justify-content:space-between;gap:12px}
 .top h1{flex:1;font-size:clamp(25px,7.4vw,32px)}
 #bell{position:relative;width:44px;height:44px;border:0;border-radius:50%;background:#ffffff1f;color:#fff;display:grid;place-items:center;flex:none}#bell[aria-pressed=true]{background:#fff;color:var(--wine)}header #bell .bdg{top:-3px;right:-3px;left:auto}body:has(#mini:not([hidden])) nav .plus span{margin-top:0;width:46px;height:46px}
+.ray+.ray{margin-top:30px}.ray h2{font-size:22px;margin:0 0 14px;display:flex;align-items:baseline;gap:8px}.ray h2 small{font:500 15px -apple-system,sans-serif;color:var(--soft)}.pcx{display:flex;align-items:baseline;justify-content:space-between}.pcx strong{font:400 40px/1 var(--serif)}.ou .bar{height:12px}
+#pop .big+.big{margin-top:10px}#pop .big+.b{margin-top:14px}
 nav .plus{max-width:92px}nav .plus span{width:60px;height:60px;margin-top:-24px;border-radius:50%;background:var(--gold);color:#2b0c18;display:grid;place-items:center;box-shadow:0 6px 16px #2b0c1855,0 0 0 5px var(--bg)}nav .plus svg{width:32px;height:32px;stroke-width:2.4}
 #add{display:flex;align-items:center;gap:6px;padding:8px 16px 8px 12px}
 #hero{max-width:900px;margin:auto;padding:18px 16px 0}
@@ -183,6 +185,7 @@ nav button{position:relative}.bdg{position:absolute;top:4px;left:calc(50% + 6px)
 <script src="epub.js"></script>
 <script src="audio.js"></script>
 <script src="dessins.js"></script>
+<script src="aide.js"></script>
 <script src="catalogue.js"></script>
 <script src="app.js"></script>
 </body>

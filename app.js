@@ -8,7 +8,7 @@ const h = (t, a, ...kids) => {
 };
 const IC = { plus: 'M12 5v14M5 12h14', maison: 'M4 11l8-7 8 7v9h-6v-6h-4v6H4z', cloche: 'M6 16V11a6 6 0 0112 0v5l2 2H4zM10 21h4', livre: 'M5 4h5a2 2 0 012 2v14a2 2 0 00-2-2H4V5zM19 4h-5a2 2 0 00-2 2v14a2 2 0 012-2h6V5z', ebook: 'M7 3h10a1 1 0 011 1v16a1 1 0 01-1 1H7a1 1 0 01-1-1V4a1 1 0 011-1zM9 8h6M9 12h6M9 16h3', pret: 'M4 8h13l-3-3M20 16H7l3 3', stats: 'M5 20V11M12 20V4M19 20v-6', code: 'M4 6v12M7 6v12M11 6v12M14 6v12M17 6v12M20 6v12', photo: 'M4 8h3l2-3h6l2 3h3v11H4zM12 16a3 3 0 100-6 3 3 0 000 6z', casque: 'M4 15v-2a8 8 0 0116 0v2M4 14h3v6H5a1 1 0 01-1-1zM20 14h-3v6h2a1 1 0 001-1z', jouer: 'M8 5l11 7-11 7z', pause: 'M8 5v14M16 5v14', monde: 'M12 21a9 9 0 100-18 9 9 0 000 18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18', main: 'M4 20l1-5L16 4l4 4L9 19zM14 6l4 4', x: 'M6 6l12 12M18 6L6 18', star: 'M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.500 9.700l5.900-.8z', g: 'M15 5l-7 7 7 7', d: 'M9 5l7 7-7 7' };
 const ic = n => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS(s.namespaceURI, 'path'); s.setAttribute('class', 'i'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', IC[n]); s.append(p); return s; };
-const ST = { alire: 'À lire', encours: 'En cours', lu: 'Lu', envie: 'Wishlist' };
+const ST = { alire: 'À lire', encours: 'En cours', lu: 'Fini', envie: 'Wishlist' };
 const C = CATALOGUE; C.init({ native: !!window.webkit?.messageHandlers?.app, key: () => S.set.gkey || '', eyes: d => NAT ? native('vision', { data: d }) : '{}' });
 const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const day = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
@@ -37,7 +37,7 @@ const patch = (id, v) => { const b = S.books.find(x => x.id === id); if (b) { v 
 const del = id => write(id, async () => { await rows('readwrite', s => s.delete(id)); await reload(); });
 function take(rows) {
   S.books = []; S.set = {}; S.reco = {}; S.sagas = {}; S.follow = {}; S.news = {};
-  for (const [id, v] of rows) if (id === 'settings') S.set = { ...v }; else if (id === 'reco') S.reco = { ...v }; else if (id === 'sagas') S.sagas = { ...v }; else if (id === 'follow') S.follow = { ...v }; else if (id === 'news') S.news = { ...v }; else if (v && v.title) S.books.push({ ...v, id, ...(v.audio && v.auto == null && (AUDIO.fake(v.title) || AUDIO.fake(v.author)) ? { auto: 1, tried: null, author: '', title: AUDIO.guess(v.audio.files.map(f => f.name)).title || v.title } : {}) });
+  for (const [id, v] of rows) if (id === 'settings') S.set = { ...v }; else if (id === 'reco') S.reco = { ...v }; else if (id === 'sagas') S.sagas = { ...v }; else if (id === 'follow') S.follow = { ...v }; else if (id === 'news') S.news = { ...v }; else if (v && v.title) S.books.push(place({ ...v, id, ...(v.audio && v.auto == null && (AUDIO.fake(v.title) || AUDIO.fake(v.author)) ? { auto: 1, tried: null, author: '', title: AUDIO.guess(v.audio.files.map(f => f.name)).title || v.title } : {}) }));
   S.ready = true; render(); later();
   if (S.open && !$('sheet').contains(document.activeElement?.closest?.('input,textarea,select'))) { const b = S.books.find(x => x.id === S.open); if (b) detail(b.id, true); }
 }
@@ -81,11 +81,14 @@ const pct = b => b.status === 'lu' ? 100 : prog(b);
 const begun = (b, v) => prog(b) >= 1 || (!('pos' in v) && b.page > 0) || b.amin > 0;
 /** La lecture commence quand 0 % est dépassé et finit quand 100 % est atteint : statut et dates suivent tout seuls. */
 function steps(o, v) {
-  if (v.status || o.status === 'lu' || !['page', 'pcent', 'amin', 'pos', 'apos'].some(k => v[k] != null)) return v;
+  const man = ['page', 'pcent', 'amin'].some(k => v[k] != null), aut = ['pos', 'apos'].some(k => v[k] != null);
+  if (v.status || (!man && !aut) || (o.status === 'lu' && aut)) return v;
   const n = { ...o, ...v }, was = begun(o, v), start = o.started && (was || o.sman) ? o.started : was ? null : today();
-  if (prog(n) >= 100) { setTimeout(() => toast('100 % atteint : livre terminé !'), 50); return { ...v, status: 'lu', started: start, finished: today(), touched: Date.now() }; }
-  return begun(n, v) ? { ...v, status: 'encours', started: start, finished: null } : v;
+  if (prog(n) >= 100 && o.status === 'lu') return v; if (prog(n) >= 100) { setTimeout(() => toast('100 % atteint : livre terminé !'), 50); return { ...v, status: 'lu', started: start, finished: today(), touched: Date.now() }; }
+  return begun(n, v) ? { ...v, status: 'encours', started: start, finished: null } : { ...v, status: 'alire', started: o.sman ? o.started : null, finished: null };
 }
+/** Le rayon suit toujours le pourcentage : 0 % à lire, puis en cours, puis fini à 100 %. */
+const place = b => b.status === 'envie' || b.status === 'lu' ? b : { ...b, status: prog(b) >= 100 ? 'lu' : begun(b, {}) ? 'encours' : 'alire' };
 const resume = b => b.audio && (bySound(b) || !b.ebook) ? listen(b.id) : b.ebook ? read(b.id) : detail(b.id);
 const hm = m => m >= 60 ? `${Math.floor(m / 60)} h ${String(Math.round(m % 60)).padStart(2, '0')}` : `${Math.max(1, Math.round(m))} min`;
 const bar = p => h('div', { class: 'bar', role: 'progressbar', 'aria-valuenow': p, 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-label': 'Progression' }, h('i', { style: `width:${p}%` }));
@@ -93,7 +96,7 @@ const bar = p => h('div', { class: 'bar', role: 'progressbar', 'aria-valuenow': 
 /* ---------- Écrans ---------- */
 const TABS = [['accueil', 'Accueil', 'maison'], ['biblio', 'Bibliothèque', 'livre'], ['monde', 'Explorer', 'monde'], ['stats', 'Bilan', 'stats']];
 function render() {
-  const T5 = TABS.map(([k, t, i]) => h('button', { 'aria-current': S.tab === k || (k === 'biblio' && S.tab === 'prets') ? 'page' : null, onclick: () => { S.tab = k; render(); scrollTo(0, 0); } }, ic(i), t)); T5.splice(2, 0, h('button', { class: 'plus', id: 'plus', 'aria-label': 'Scanner un livre', onclick: live }, h('span', {}, ic('plus')))); $('nav').replaceChildren(...T5);
+  const T5 = TABS.map(([k, t, i]) => h('button', { 'aria-current': S.tab === k || (k === 'biblio' && S.tab === 'prets') ? 'page' : null, onclick: () => { S.tab = k; render(); scrollTo(0, 0); } }, ic(i), t)); T5.splice(2, 0, h('button', { class: 'plus', id: 'plus', 'aria-label': 'Scanner un livre', onclick: () => kindOf(live) }, h('span', {}, ic('plus')))); $('nav').replaceChildren(...T5);
   $('add').hidden = S.tab !== 'accueil'; const nf = S.ready ? fresh2().length : 0; $('bell').replaceChildren(ic('cloche'), ...(nf ? [h('i', { class: 'bdg' }, String(nf))] : [])); $('bell').setAttribute('aria-label', nf ? `Mes suivis, ${pl(nf, 'nouveauté')}` : 'Mes suivis'); $('bell').setAttribute('aria-pressed', String(S.tab === 'suivis'));
   $('ttl').textContent = { accueil: 'Mes livres', suivis: 'Mes suivis', biblio: 'Ma bibliothèque', monde: 'Explorer', prets: 'Mes prêts', stats: 'Mon bilan' }[S.tab];
   const cur = S.tab === 'accueil' && S.books.filter(b => b.status === 'encours').sort((a, b) => (b.touched || 0) - (a.touched || 0))[0];
@@ -115,7 +118,7 @@ const FMT = [['livre', 'Livres'], ['audio', 'Audio'], ['ebook', 'Ebooks'], ['env
 function biblio() {
   const v = $('view');
   if (!S.books.length) return v.replaceChildren(empty('Ton étagère est prête', 'Photographie le code-barres au dos d’un livre, sa couverture, ou ajoute un ebook.', 'Ajouter mon premier livre', addSheet));
-  const F = [['tous', 'Tous', () => 1], ['encours', 'En cours', b => b.status === 'encours'], ['alire', S.fmt === 'audio' ? 'À écouter' : 'À lire', b => b.status === 'alire'], ['lu', S.fmt === 'audio' ? 'Écoutés' : 'Lus', b => b.status === 'lu']];
+  const F = [['tous', 'Tous', () => 1], ['encours', 'En cours', b => b.status === 'encours'], ['alire', S.fmt === 'audio' ? 'À écouter' : 'À lire', b => b.status === 'alire'], ['lu', 'Fini', b => b.status === 'lu']];
   if (!F.some(f => f[0] === S.filt)) S.filt = 'tous';
   if (!$('q')) {
     const srt = h('select', { id: 'sort', 'aria-label': 'Trier', onchange: e => { S.sort = e.target.value; list(); } }, [['ajout', 'Récents'], ['titre', 'Titre'], ['auteur', 'Auteur'], ['note', 'Note']].map(([k, t]) => h('option', { value: k }, t))); srt.value = S.sort;
@@ -130,21 +133,21 @@ function biblio() {
     const gs = [...new Set(all.map(b => b.genre).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr')); if (S.genre && !gs.includes(S.genre)) S.genre = '';
     if (document.activeElement !== $('gsel')) $('gsel').replaceChildren(h('option', { value: '' }, 'Toutes catégories'), ...gs.map(g => h('option', { value: g }, `${g} (${all.filter(b => b.genre === g).length})`))); $('gsel').value = S.genre;
     const inG = b => !S.genre || b.genre === S.genre, x = $('chips').scrollLeft;
-    $('chips').replaceChildren(...F.map(([k, t, f]) => h('button', { class: 'chip', 'aria-pressed': String(S.filt === k), onclick: () => { S.filt = k; list(); } }, (S.fmt === 'audio' ? { alire: 'À écouter', lu: 'Écoutés' }[k] : { alire: 'À lire', lu: 'Lus' }[k]) || t, ' ' + all.filter(b => inG(b) && f(b)).length))); $('chips').scrollLeft = x;
+    $('chips').replaceChildren(...F.map(([k, t, f]) => h('button', { class: 'chip', 'aria-pressed': String(S.filt === k), onclick: () => { S.filt = k; list(); } }, (S.fmt === 'audio' ? { alire: 'À écouter' }[k] : { alire: 'À lire' }[k]) || t, ' ' + all.filter(b => inG(b) && f(b)).length))); $('chips').scrollLeft = x;
     const q = norm(S.q), key = { titre: b => norm(b.title), auteur: b => norm((b.author || 'zz').split(' ').pop()) }[S.sort];
     const L = all.filter(inG).filter(F.find(f => f[0] === S.filt)[2]).filter(b => !q || norm([b.title, b.author, b.genre, b.isbn, b.notes].join(' ')).includes(q))
       .sort((a, b) => key ? key(a).localeCompare(key(b)) : S.sort === 'note' ? (b.rating || 0) - (a.rating || 0) : (b.added || 0) - (a.added || 0));
     const tagOf = b => S.busy.has(b.id) ? 'Recherche…' : b.loan ? 'Prêté' : b.status === 'encours' ? pct(b) + ' %' : null, done = b => b.status === 'lu' ? 'terminé' : pct(b) + ' %';
-    $('list').replaceChildren(!L.length ? h('p', { class: 'soft' }, all.length ? 'Aucun livre ne correspond.' : S.fmt === 'audio' ? 'Pas encore de livre audio. Importe tes MP3, M4A ou M4B sans DRM : l’app les reconnaît d’après leur nom et reprend où tu t’es arrêté.' : S.fmt === 'ebook' ? 'Pas encore d’ebook. Importe un fichier EPUB ou PDF sans DRM.' : S.fmt === 'envie' ? 'Ta wishlist est vide. Ajoute un livre et choisis « Dans ma wishlist ».' : 'Pas encore de livre papier. Touche le + en bas pour scanner.')
-      : S.fmt === 'livre' || S.fmt === 'envie' ? h('div', { class: 'grid' }, L.map(b => h('button', { class: 'bk', onclick: () => detail(b.id) }, cover(b, tagOf(b)), h('b', {}, b.title), h('small', {}, b.author || (S.busy.has(b.id) ? '' : 'Auteur inconnu')))))
-      : h('div', {}, L.map(b => { const a = S.fmt === 'audio', ok = a ? b.audio : b.ebook; return li(b, [b.author, S.busy.has(b.id) ? 'recherche des infos…' : a ? b.minutes && hm(b.minutes) : b.ebook?.type.toUpperCase(), a && b.status === 'encours' ? `écouté à ${pct(b)} %` : a ? stTxt(b, b.status).toLowerCase() : ok && done(b), b.status === 'envie' && 'envie'].filter(Boolean).join(' · '), h('button', { class: ok ? 'b' : 'b s', onclick: () => ok ? a ? listen(b.id) : read(b.id) : a ? addAudio(b.id) : attach(b.id) }, ok ? a ? 'Écouter' : 'Lire' : 'Fichier')); }), h('p', { class: 'soft', style: 'margin-top:14px' }, 'Les fichiers restent sur cet appareil.')));
+    $('list').replaceChildren(...[!L.length ? h('p', { class: 'soft' }, all.length ? 'Aucun livre ne correspond.' : S.fmt === 'audio' ? 'Pas encore de livre audio. Importe tes MP3, M4A ou M4B sans DRM : l’app les reconnaît d’après leur nom et reprend où tu t’es arrêté.' : S.fmt === 'ebook' ? 'Pas encore d’ebook. Importe un fichier EPUB ou PDF sans DRM.' : S.fmt === 'envie' ? 'Ta wishlist est vide. Ajoute un livre et choisis « Dans ma wishlist ».' : 'Pas encore de livre papier. Touche le + en bas pour scanner.')
+      : S.fmt === 'livre' || S.fmt === 'envie' ? (S.fmt === 'envie' || S.filt !== 'tous' ? [['', L]] : [['En cours', L.filter(b => b.status === 'encours')], ['À lire', L.filter(b => b.status === 'alire')], ['Fini', L.filter(b => b.status === 'lu')]]).filter(x => x[1].length).map(([t, G]) => h('section', { class: 'ray' }, t && h('h2', {}, t, h('small', {}, String(G.length))), h('div', { class: 'grid' }, G.map(b => h('button', { class: 'bk', onclick: () => detail(b.id) }, cover(b, tagOf(b)), h('b', {}, b.title), h('small', {}, b.author || (S.busy.has(b.id) ? '' : 'Auteur inconnu')))))))
+      : h('div', {}, L.map(b => { const a = S.fmt === 'audio', ok = a ? b.audio : b.ebook; return li(b, [b.author, S.busy.has(b.id) ? 'recherche des infos…' : a ? b.minutes && hm(b.minutes) : b.ebook?.type.toUpperCase(), a && b.status === 'encours' ? `écouté à ${pct(b)} %` : a ? stTxt(b, b.status).toLowerCase() : ok && done(b), b.status === 'envie' && 'envie'].filter(Boolean).join(' · '), h('button', { class: ok ? 'b' : 'b s', onclick: () => ok ? a ? listen(b.id) : read(b.id) : a ? addAudio(b.id) : attach(b.id) }, ok ? a ? 'Écouter' : 'Lire' : 'Fichier')); }), h('p', { class: 'soft', style: 'margin-top:14px' }, 'Les fichiers restent sur cet appareil.'))].flat());
     if (S.fmt === 'envie' && dbl.length) $('list').append(h('div', { class: 'box', style: 'margin-top:22px' }, h('p', {}, `${pl(dbl.length, 'livre')} de ta wishlist ${dbl.length > 1 ? 'sont' : 'est'} déjà dans ta bibliothèque : ${dbl.map(b => b.title).slice(0, 5).join(', ')}.`), h('button', { class: 'b s', onclick: async () => { for (const b of dbl) await del(b.id).catch(() => {}); S.books = S.books.filter(b => !dbl.includes(b)); list(); toast('Wishlist mise à jour.'); } }, 'Les retirer de ma wishlist')));
   };
   list();
 }
 // Vocabulaire selon le format : un livre audio s'écoute.
 const isAu = b => b.format === 'audio' || (!!b.audio && b.format !== 'papier' && b.format !== 'ebook');
-const stTxt = (b, k) => isAu(b) ? { alire: 'À écouter', encours: 'En cours', lu: 'Écouté', envie: 'Wishlist' }[k] : ST[k];
+const stTxt = (b, k) => isAu(b) ? { alire: 'À écouter', encours: 'En cours', lu: 'Fini', envie: 'Wishlist' }[k] : ST[k];
 // Durée de lecture en jours, premier et dernier jour compris.
 const spanDays = b => b.started && b.finished && b.finished >= b.started ? Math.round((day(b.finished) - day(b.started)) / 864e5) + 1 : 0;
 const softDate = s => /^\d{4}-\d{2}-\d{2}$/.test(s) ? fr(s) : /^\d{4}-\d{2}$/.test(s) ? day(s + '-01').toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }) : s || '';
@@ -172,7 +175,7 @@ function accueil() {
 
 /* ---------- Sagas ---------- */
 const nm = s => norm(s).replace(/[^a-z0-9]+/g, ' ').trim(), sgBusy = new Set(), sgErr = {}, sgNone = new Set();
-const isTome = (t, b, s) => { if (t.isbn && t.isbn === b.isbn) return true; if (C.same(t, b)) return true; const x = nm(t.title), y = nm(b.title), n = (y.match(/\b(?:tome|t|vol|volume|livre) ?(\d+)\b/) || [])[1]; return (x.length > 6 && y.length > 6 && (y.includes(x) || x.includes(y)) && !(n && t.n && +n !== t.n)) || !!(s && !t.side && n && t.n && +n === t.n && nm(s.name).length > 4 && y.includes(nm(s.name))); };
+const isTome = (t, b, s) => { if (t.isbn && t.isbn === b.isbn) return true; if (t.n == null && !t.side) return C.same(t, b); if (C.same(t, b)) return true; const x = nm(t.title), y = nm(b.title), n = (y.match(/\b(?:tome|t|vol|volume|livre) ?(\d+)\b/) || [])[1]; return (x.length > 6 && y.length > 6 && (y.includes(x) || x.includes(y)) && !(n && t.n && +n !== t.n)) || !!(s && !t.side && n && t.n && +n === t.n && nm(s.name).length > 4 && y.includes(nm(s.name))); };
 const sagaOf = b => S.sagas[b.sg] || Object.values(S.sagas).find(s => s.tomes.some(t => isTome(t, b, s)));
 const ownTome = (t, s) => S.books.find(b => isTome(t, b, s));
 // Tomes manquants des sagas commencées, dans l'ordre.
@@ -184,11 +187,11 @@ async function loadSaga(b, done) {
   try {
     const r = await C.saga({ title: b.title, author: b.author, isbn: b.isbn }, ab.signal); if (r.failed) sgErr[k] = C.err() || 'La recherche n’a pas abouti.';
     else if (r.saga && r.saga.tomes.length > 1) { const key = 's' + nm(r.saga.name).replace(/ /g, '_').slice(0, 60); S.sagas = { ...S.sagas, [key]: { ...r.saga, at: Date.now() } }; await put('sagas', JSON.parse(JSON.stringify(S.sagas))).catch(() => {}); if (b.id) await patch(b.id, { sg: key, sgAt: today() }).catch(() => {}); }
-    else { sgNone.add(k); if (b.id) await patch(b.id, { sg: '-', sgAt: today() }).catch(() => {}); }
+    else { sgNone.add(k); if (b.id) await patch(b.id, { sg: '-', sgAt: today(), sgV: 2 }).catch(() => {}); }
   } finally { clearTimeout(t); sgBusy.delete(k); done?.(); }
 }
 function sagaBox(b, redraw) {
-  if (b.auto) return null; const k = b.id || b.title, s = sagaOf(b), old = s && Date.now() - s.at > 30 * 864e5, none = !s && (sgNone.has(k) || b.sg === '-');
+  if (b.auto) return null; const k = b.id || b.title, s = sagaOf(b), old = s && Date.now() - s.at > 30 * 864e5, none = !s && (sgNone.has(k) || (b.sg === '-' && b.sgV === 2));
   if (!sgErr[k] && !none && (!s || old) && !S.set.noauto && C.ready() && navigator.onLine !== false) loadSaga(b, redraw);
   const busy = sgBusy.has(k);
   if (!s) return h('div', { class: 'box' }, h('h3', {}, 'Autres tomes'), h('p', { class: 'soft' }, busy ? 'Je cherche si ce livre fait partie d’une saga…' : none ? 'Ce livre semble être un one-shot.' : sgErr[k] || 'Pas encore cherché.'), !busy && h('button', { class: 'b s', onclick: () => { sgNone.delete(k); loadSaga({ ...b, sg: null }, redraw); redraw(); } }, 'Chercher les autres tomes'));
@@ -290,6 +293,7 @@ function finder() {
 function shops(b) {
   const e = encodeURIComponent, w = `${b.title.split(' : ')[0]} ${(b.author || '').split(',')[0]}`.trim(), q = e(b.isbn || w), full = e(`${b.title} ${(b.author || '').split(',')[0]}`.trim());
   if (b.format === 'audio') return h('div', { class: 'row' }, out('Voir sur Audible', 'https://www.audible.fr/search?keywords=' + e(w)), out('Version gratuite ?', 'https://www.google.com/search?q=' + e(w + ' livre audio gratuit librivox litteratureaudio')));
+  if (b.format === 'ebook') return h('div', { class: 'row s3' }, out('Kobo', 'https://www.kobo.com/fr/fr/search?query=' + e(w)), out('Kindle', 'https://www.amazon.fr/s?i=digital-text&k=' + e(w)), out('Apple Books', 'https://books.apple.com/fr/search?term=' + e(w)));
   return [h('p', { class: 'soft' }, 'Neuf'), h('div', { class: 'row s3' }, out('Leclerc', 'https://www.e.leclerc/recherche?q=' + q), out('Amazon', 'https://www.amazon.fr/s?i=stripbooks&k=' + q), out('Fnac', 'https://www.fnac.com/SearchResult/ResultList.aspx?Search=' + q)), h('p', { class: 'soft' }, 'Occasion'), h('div', { class: 'row s3' }, out('Momox', 'https://www.momox-shop.fr/angebote?searchparam=' + q), out('Vinted', 'https://www.vinted.fr/catalog?search_text=' + full), out('AbeBooks', 'https://www.abebooks.fr/servlet/SearchResults?kn=' + q))];
 }
 /* ---------- Temps de lecture ---------- */
@@ -300,7 +304,17 @@ function pace() {
 }
 function dates(b, set) {
   const f = (k, t, v0) => h('label', { class: 'fld' }, t, h('input', { id: 'd-' + k, type: 'date', max: today(), value: b[k] || '', onchange: e => { const v = e.target.value || null, o = { ...b, [k]: v }; e.target.blur(); if (o.started && o.finished && o.finished < o.started) { e.target.value = b[k] || ''; return pop('Dates inversées', 'La date de fin doit être après la date de début.'); } set({ [k]: v, ...(k === 'started' ? { sman: v ? 1 : null } : {}) }); } })), d = spanDays(b);
-  return h('div', { class: 'box' }, h('div', { class: 'two' }, f('started', isAu(b) ? 'Écoute commencée le' : 'Commencé le'), b.status === 'lu' ? f('finished', 'Terminé le') : h('div', { class: 'fld' }, 'Terminé ?', h('button', { class: 'b', onclick: () => set({ status: 'lu', ...moves(b, 'lu') }) }, isAu(b) ? 'Écouté' : 'Lu'))), b.status === 'lu' && (d ? h('p', { class: 'soft' }, `${isAu(b) ? 'Écouté' : 'Lu'} en ${pl(d, 'jour')}.`) : !b.started && h('p', { class: 'soft' }, 'Ajoute la date de début pour compter ce livre dans ta moyenne.')), b.status === 'encours' && h('p', { class: 'soft' }, prog(b) < 1 && !b.sman ? 'La date de début se notera toute seule dès que tu dépasseras 0 %, et la date de fin à 100 %.' : 'La date de fin se notera toute seule à 100 %.'), b.status === 'encours' && b.started && (prog(b) >= 1 || b.sman) && h('p', { class: 'soft' }, `En cours depuis ${pl(Math.max(1, Math.round((day(today()) - day(b.started)) / 864e5) + 1), 'jour')}.`));
+  return h('div', { class: 'box' }, h('div', { class: 'two' }, f('started', isAu(b) ? 'Écoute commencée le' : 'Commencé le'), b.status === 'lu' ? f('finished', 'Terminé le') : h('div', { class: 'fld' }, 'Terminé le', h('span', { class: 'soft', style: 'padding:10px 0' }, 'à 100 %'))), b.status === 'lu' && (d ? h('p', { class: 'soft' }, `${isAu(b) ? 'Écouté' : 'Lu'} en ${pl(d, 'jour')}.`) : !b.started && h('p', { class: 'soft' }, 'Ajoute la date de début pour compter ce livre dans ta moyenne.')), b.status === 'encours' && h('p', { class: 'soft' }, prog(b) < 1 && !b.sman ? 'La date de début se notera toute seule dès que tu dépasseras 0 %.' : ''), b.status === 'encours' && b.started && (prog(b) >= 1 || b.sman) && h('p', { class: 'soft' }, `En cours depuis ${pl(Math.max(1, Math.round((day(today()) - day(b.started)) / 864e5) + 1), 'jour')}.`));
+}
+
+/** Où j'en suis : la page donne le pourcentage, et le pourcentage range le livre. */
+function step1(b, set, p) {
+  const au = isAu(b), file = au && b.audio, tot = au ? b.minutes : b.pages, now = b.status === 'lu' ? tot : au ? b.amin : b.pos && !b.page ? null : b.page, big = h('strong', {}, `${p} %`), ln = bar(p), lab = h('span', { class: 'soft' }, b.status === 'lu' ? 'Fini' : p < 1 ? au ? 'À écouter' : 'À lire' : 'En cours');
+  const live1 = v => { const x = tot ? Math.max(0, Math.min(100, Math.floor(v / tot * 100))) : 0; big.textContent = x + ' %'; ln.firstChild.style.width = x + '%'; lab.textContent = x >= 100 ? 'Fini' : v > 0 ? 'En cours' : au ? 'À écouter' : 'À lire'; }, num1 = e => Math.max(0, parseInt(e.target.value) || 0);
+  const at = h('input', { id: au ? 'd-amin' : 'd-page', type: 'number', inputmode: 'numeric', min: 0, max: tot || null, value: now ?? '', placeholder: '0', onfocus: e => e.target.select(), oninput: e => tot && live1(num1(e)), onchange: e => { const n = tot ? Math.min(num1(e), tot) : num1(e); e.target.blur(); set(au ? { amin: n, touched: Date.now() } : { page: n, pageAt: Date.now(), touched: Date.now() }); } });
+  const total = h('input', { id: 'd-tot', type: 'number', inputmode: 'numeric', min: 1, value: tot || '', placeholder: S.busy.has(b.id) ? 'recherche…' : '?', onchange: e => { const n = num1(e); e.target.blur(); if (n) set(au ? { minutes: n, ...(b.amin ? { amin: Math.min(b.amin, n) } : {}) } : { pages: n, ...(b.page ? { page: Math.min(b.page, n), pageAt: Date.now() } : {}) }); } });
+  const fin = () => set(tot ? au ? { amin: tot, touched: Date.now() } : { page: tot, pageAt: Date.now(), touched: Date.now() } : { pcent: 100, pageAt: Date.now(), touched: Date.now() });
+  return h('div', { class: 'box ou' }, h('p', { class: 'pcx' }, big, lab), ln, file ? null : h('div', { class: 'two' }, h('label', { class: 'fld' }, au ? 'J’en suis à la minute' : 'J’en suis à la page', at), h('label', { class: 'fld' }, au ? 'Durée totale (min)' : 'Sur (pages au total)', total)), !tot && !file && h('p', { class: 'soft' }, S.busy.has(b.id) ? 'Je cherche le nombre total sur Internet.' : 'Écris le total pour que le pourcentage se calcule.'), p < 100 && !file && h('button', { class: 'b s', onclick: fin }, au ? 'Je l’ai écouté en entier' : 'Je l’ai fini'));
 }
 
 /* ---------- Tous les livres ---------- */
@@ -337,7 +351,7 @@ async function explore(next, deep) {
   try {
     const r = await C.search({ ...X, fr: X.fr && !deep, deep: !!deep, page: next ? X.page + 1 : 0 }, ab.signal, b => { if (ab === xab && !X.list.some(x => C.same(x, b))) { X.list.push(b); xlist(); } }); if (ab !== xab) return;
     if (ab.signal.aborted || r.down) throw 0;
-    X.page = next ? X.page + 1 : 0; X.list = X.list.concat(r.list.filter(b => !X.list.some(x => C.same(x, b)))); X.more = r.more; X.note = r.wide ? 'Peu de résultats en français : d’autres langues sont ajoutées.' : '';
+    X.page = next ? X.page + 1 : 0; if (!next && r.list.length) X.list = r.list; else X.list = X.list.concat(r.list.filter(b => !X.list.some(x => C.same(x, b)))); X.more = r.more; X.note = r.wide ? 'Peu de résultats en français : d’autres langues sont ajoutées.' : '';
     if (!X.list.length && X.q && !deep) { clearTimeout(t); return explore(false, true); } if (deep && !X.list.length) X.note = 'Introuvable, même en cherchant plus loin. Vérifie l’orthographe ou essaie le nom de l’auteur.';
   } catch { if (ab !== xab) return; X.note = navigator.onLine === false ? 'Tu es hors ligne.' : 'Les catalogues ne répondent pas. Réessaie dans un instant.'; } finally { clearTimeout(t); if (ab === xab) { X.busy = false; X.done = true; xlist(); } }
 }
@@ -448,7 +462,7 @@ async function quiet() {
   if (filling || S.set.noauto || navigator.onLine === false || !C.ready() || draft) return; filling = true; let ok = true;
   try { for (let b; ok && !S.set.noauto && !draft && fillN < C.limit && (b = S.books.find(x => !S.busy.has(x.id) && (x.auto ? (x.tried !== today() || (x.sr || 1) < (C.v || 1)) && (x.isbn || x.audio || x.ebook || x.title !== 'Livre à identifier')   : lacks(x) && (!x.tried || (x.sr || 1) < (C.v || 1))))); fillN++) { ok = await complete(b); }
     const old = C.rewrite ? S.books.filter(b => b.summary && b.tried && !b.sv).slice(0, 12) : []; if (ok && old.length && !draft) { const ab = new AbortController(), t = setTimeout(() => ab.abort(), C.wait), N = await C.rewrite(old, ab.signal); clearTimeout(t); for (const id in N) await patch(id, { summary: N[id], sv: 2 }).catch(() => {}); }
-    for (let i = 0; ok && i < 3 && !draft; i++) { const b = S.books.find(x => !x.auto && !x.sg && !x.sgAt && !sagaOf(x) && !sgBusy.has(x.id) && !sgErr[x.id]); if (!b) break; await loadSaga(b); }
+    for (let i = 0; ok && i < 6 && !draft; i++) { const b = S.books.find(x => !x.auto && (!x.sg || (x.sg === '-' && x.sgV !== 2)) && (!x.sgAt || x.sgV !== 2) && !sagaOf(x) && !sgBusy.has(x.id) && !sgErr[x.id]); if (!b) break; await loadSaga(b); }
   } finally { filling = false; } if (S.tab === 'stats' && !$('view').contains(document.activeElement)) stats();
 }
 const fresh = id => { if ((S.tab === 'biblio' || S.tab === 'accueil') && !sheet.open) render(); if (S.open === id && !sheet.contains(document.activeElement?.closest?.('input,textarea,select'))) detail(id, true); };
@@ -536,17 +550,25 @@ async function where(b, got) {
   const p = $('pop'); if (p.open) { p.close(); await new Promise(r => setTimeout(r, 40)); }
   return new Promise(ok => { let v = null; const go = x => () => { v = x; p.close(); };
     const hd = h('div', { class: 'wh' }), top1 = (x, t) => hd.replaceChildren(cover(x), h('div', {}, h('h2', {}, 'Où le mettre ?'), h('p', { class: 'soft', role: 'status' }, t || [x.title, x.author].filter(Boolean).join(', ')))); top1(b, got ? `Code lu : ${b.isbn}. Je cherche le titre…` : '');
-    got?.then(x => { if (!hd.isConnected || !p.open) return; if (!x) return top1(b, `Code lu : ${b.isbn}. Titre pas encore trouvé, tu peux déjà le ranger.`); const m = mine(x); if (m) { go()(); return setTimeout(() => already(m), 60); } top1(x); });
+    got?.then(x => { if (!hd.isConnected || !p.open) return; if (!x) return top1(b, `Code lu : ${b.isbn}. Titre pas encore trouvé, tu peux déjà le ranger.`); const m = mine(x); if (m && fmtOf(m) === (b.format || 'papier')) { go()(); return setTimeout(() => already(m), 60); } top1(x); });
     p.replaceChildren(hd, h('button', { class: 'b', onclick: go('alire') }, 'Dans ma bibliothèque'), h('button', { class: 'b g', onclick: go('envie') }, 'Dans ma wishlist'), h('button', { class: 'b s', onclick: go() }, 'Annuler'));
     p.onclose = () => { p.onclose = null; ok(v); }; p.showModal(); });
 }
 const big = (i, t, s, f) => h('button', { class: 'big', onclick: f }, ic(i), h('div', {}, h('b', {}, t), h('span', {}, s)));
-function addSheet() {
+let AF = 'papier'; // format choisi pour l'ajout en cours
+const fmtOf = b => b.format || (b.audio ? 'audio' : b.ebook ? 'ebook' : 'papier');
+/** Demande d'abord ce qu'on ajoute ; la suite dépend de la réponse. */
+function kindOf(paper) {
+  S.open = null; draft = null; job++; if (sheet.open) sheet.close(); window.AIDE?.warm?.(); const p = $('pop'), go = (k, f) => () => { AF = k; p.close(); f(); };
+  p.replaceChildren(h('h2', {}, 'Qu’est-ce que tu ajoutes ?'), big('livre', 'Un livre papier', 'Scan du code-barres au dos', go('papier', paper || addBy)), big('ebook', 'Un ebook', 'Fichier EPUB ou PDF, ou recherche', go('ebook', addBy)), big('casque', 'Un livre audio', 'Fichiers MP3 ou M4B, ou recherche', go('audio', addBy)), h('button', { class: 'b s', onclick: () => p.close() }, 'Annuler')); if (p.open) p.close(); p.showModal();
+}
+const addSheet = () => kindOf();
+function addBy() {
   S.open = null; draft = null; job++;
   const isbn = h('input', { id: 'isbn', autocomplete: 'off', enterkeyhint: 'search', placeholder: 'Titre, auteur ou ISBN', 'aria-label': 'Titre, auteur ou ISBN' });
   const go = () => { const v = isbn.value.trim(); if (!v) return; const c = EAN.clean(v); if (!c && /^[\d\sxX-]{10,}$/.test(v)) return say('Cet ISBN semble incorrect : vérifie les chiffres.', 1); lookup(c ? { isbn: c } : { text: v }); };
   isbn.onkeydown = e => { if (e.key === 'Enter') go(); };
-  show('Ajouter un livre', h('p', { class: 'soft' }, 'La fiche se remplit toute seule. Tu choisis juste : bibliothèque ou wishlist.'), big('photo', 'Photographier le code-barres', 'Au dos du livre, bien net et de près', shot), big('code', 'Scanner en direct', 'Vise le code, il est lu tout seul', live), big('ebook', 'Importer un ebook', 'EPUB ou PDF sans DRM', addEbook), big('casque', 'Importer un livre audio', 'MP3, M4A ou M4B sans DRM', () => addAudio()), big('livre', 'Photographier la couverture', 'Sans code-barres : tu écris juste le titre', shotCover),
+  show({ papier: 'Ajouter un livre papier', ebook: 'Ajouter un ebook', audio: 'Ajouter un livre audio' }[AF], h('p', { class: 'soft' }, 'La fiche se remplit toute seule.'), ...(AF === 'papier' ? [big('code', 'Scanner le code-barres', 'Vise le code au dos, il est lu tout seul', live), big('photo', 'Photographier le code-barres', 'Si le scan en direct ne marche pas', shot)] : AF === 'ebook' ? [big('ebook', 'Choisir le fichier', 'EPUB ou PDF sans DRM', addEbook)] : [big('casque', 'Choisir les fichiers', 'MP3, M4A ou M4B sans DRM', () => addAudio())]), big('livre', 'Photographier la couverture', 'Le titre est lu sur la photo', shotCover),
     h('div', { class: 'row' }, h('div', { style: 'flex:3 1 200px' }, isbn), h('button', { class: 'b', style: 'flex:1 0 110px', onclick: go }, 'Chercher')));
 }
 /** Enregistre tout de suite un livre reconnu ; ce qui manque se complète ensuite en arrière-plan. */
@@ -555,24 +577,25 @@ async function addBook(d) {
   for (const k of ['ebook', 'audio', 'narrator', 'minutes', 'format', 'motif', 'auto', 'tag']) if (d[k]) n[k] = d[k];
   if (d.paperPrice?.[0] > 0 && d.format !== 'audio') n.price = { v: d.paperPrice[0], s: String(d.paperPrice[1] || '') }; if (d.ebookPrice?.[0] > 0) n.eb = { v: d.ebookPrice[0], c: d.ebookPrice[1], s: d.ebookSrc || 'Google Play' }; if (n.summary) n.sv = 2;
   if (d.blob) try { Object.assign(n, await saveCover(d.blob)); } catch (e) { console.error(e); } else if (d.coverUrl) Object.assign(n, await grab(d.coverUrl));
-  const id = d.newId || nid(); const doc = { ...n, added: Date.now(), touched: Date.now() }; try { await put(id, doc); } catch { return null; } if (!S.books.some(b => b.id === id)) S.books.push({ ...doc, id }); S.fmt = n.status === 'envie' ? 'envie' : n.audio || n.format === 'audio' ? 'audio' : n.ebook ? 'ebook' : 'livre'; toast(n.status === 'envie' ? 'Ajouté à ta wishlist.' : 'Ajouté à ta bibliothèque.'); later(); return id;
+  const id = d.newId || nid(); const doc = { ...n, added: Date.now(), touched: Date.now() }; try { await put(id, doc); } catch { return null; } if (!S.books.some(b => b.id === id)) S.books.push({ ...doc, id }); S.fmt = n.status === 'envie' ? 'envie' : n.audio || n.format === 'audio' ? 'audio' : n.ebook || n.format === 'ebook' ? 'ebook' : 'livre'; toast(n.status === 'envie' ? 'Ajouté à ta wishlist.' : 'Ajouté à ta bibliothèque.'); later(); return id;
 }
-const added = async d => { const had = !d.ebook && !d.audio && mine(d); if (had) return already(had); const status = d.ebook || d.audio ? 'alire' : d.status || await where(d); if (!status) return null; const id = await addBook({ ...d, status }); if (id) { detail(id); if (lacks(d) || d.auto) fillNow(id); } return id; };
+const added = async d => { const had = !d.ebook && !d.audio && mine(d); if (had && (had.status === 'envie' || fmtOf(had) === (d.format || 'papier'))) return already(had); const status = d.ebook || d.audio ? 'alire' : d.status || await where(d); if (!status) return null; const id = await addBook({ ...d, status }); if (id) { detail(id); if (lacks(d) || d.auto) fillNow(id); } return id; };
 const say = (t, err) => err ? pop('Ça n’a pas marché', t) : toast(t);
 const unread = () => { addSheet(); pop('Code-barres illisible', 'Rapproche-toi, évite les reflets et garde le code entier dans l’image. Les 13 chiffres doivent être nets.', [['Reprendre la photo', shot], ['Photographier la couverture', shotCover]]); };
 const grabData = c => c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, c.width, c.height);
-const crop = (i, k, max) => { const w = i.naturalWidth || i.videoWidth, H = i.naturalHeight || i.videoHeight, c = document.createElement('canvas'), z = Math.min(1, max / Math.max(w, H) / k); c.width = w * k * z; c.height = H * k * z; c.getContext('2d', { willReadFrequently: true }).drawImage(i, w * (1 - k) / 2, H * (1 - k) / 2, w * k, H * k, 0, 0, c.width, c.height); return c; };
+const crop = (i, k, max, turn) => { if (turn) { const s = crop(i, k, max), c = document.createElement('canvas'), z = c.getContext('2d', { willReadFrequently: true }); c.width = c.height = Math.hypot(s.width, s.height) * .85; z.translate(c.width / 2, c.height / 2); z.rotate(turn * Math.PI / 180); z.drawImage(s, -s.width / 2, -s.height / 2); return c; } const w = i.naturalWidth || i.videoWidth, H = i.naturalHeight || i.videoHeight, c = document.createElement('canvas'), z = Math.min(1, max / Math.max(w, H) / k); c.width = w * k * z; c.height = H * k * z; c.getContext('2d', { willReadFrequently: true }).drawImage(i, w * (1 - k) / 2, H * (1 - k) / 2, w * k, H * k, 0, 0, c.width, c.height); return c; };
 let bd = null; (async () => { try { if ((await window.BarcodeDetector?.getSupportedFormats())?.includes('ean_13')) bd = new BarcodeDetector({ formats: ['ean_13'] }); } catch {} })();
 const native13 = async src => { if (bd) try { return (await bd.detect(src)).map(x => x.rawValue).sort((a, b) => /^97[89]/.test(b) - /^97[89]/.test(a))[0] || null; } catch {} return null; };
 async function scanAny(src) {
   let other = await native13(src); if (EAN.clean(other)) return other;
-  for (const [k, m] of [[1, 1000], [1, 1700], [.6, 1100], [1, 640], [.6, 1700], [.4, 1000], [1, 2600]]) { const r = EAN.scan(grabData(crop(src, k, m))); if (EAN.clean(r)) return r; other ||= r; await new Promise(r => setTimeout(r)); } return other;
+  for (const [k, m] of [[1, 1000], [1, 1700], [.6, 1100], [1, 640], [.6, 1700], [.4, 1000], [1, 2600]]) { const r = EAN.scan(grabData(crop(src, k, m))); if (EAN.clean(r)) return r; other ||= r; await new Promise(r => setTimeout(r)); }
+  if (window.AIDE?.code) for (const [k, m, a] of [[1, 1600], [.7, 1300], [1, 1300, 45], [1, 2400]]) { const c = ((await AIDE.code(grabData(crop(src, k, m, a)))) || []); const g = c.map(EAN.clean).find(Boolean); if (g) return g; other ||= c[0]; } return other;
 }
 /** ISBN reconnu : le livre est ajouté tout de suite, sa fiche se remplit ensuite. */
 async function scanned(isbn) {
-  const dup = mine({ isbn }); if (dup) return already(dup); if (sheet.open) sheet.close();
-  const d = { title: 'Livre ' + isbn, isbn, auto: 1 }, ab = new AbortController(), t = setTimeout(() => ab.abort(), C.wait), pre = C.enrich({ title: '', author: '', isbn }, ab.signal).catch(() => ({ book: {}, failed: 9 })).finally(() => clearTimeout(t));
-  const full = pre.then(r => r.book?.title && !/^Livre 97/.test(r.book.title) ? r.book : null), status = await where(d, C.first ? C.first(isbn, ab.signal).then(x => x || full) : full); if (!status) return ab.abort();
+  const dup = S.books.find(b => b.isbn === isbn && fmtOf(b) === AF); if (dup) return already(dup); if (sheet.open) sheet.close();
+  const d = { title: 'Livre ' + isbn, isbn, auto: 1, format: AF }, ab = new AbortController(), t = setTimeout(() => ab.abort(), C.wait), quick = C.first ? C.first(isbn, ab.signal) : null, pre = (C.chain ? quick.then(x => C.enrich({ title: x?.title || '', author: x?.author || '', isbn, format: AF }, ab.signal)) : C.enrich({ title: '', author: '', isbn, format: AF }, ab.signal)).catch(() => ({ book: {}, failed: 9 })).finally(() => clearTimeout(t));
+  const full = pre.then(r => r.book?.title && !/^Livre 97/.test(r.book.title) ? r.book : null), status = await where(d, quick ? quick.then(x => x || full) : full); if (!status) return ab.abort();
   const id = await addBook({ ...d, status }); if (id) { detail(id); fillNow(id, null, pre); }
 }
 async function shot() {
@@ -600,22 +623,23 @@ async function live() {
   show('Scanner', h('div', { class: 'vf' }, v, h('i')), tip, h('div', { class: 'row' }, h('button', { class: 'b', onclick: shot }, 'Prendre une photo'), h('button', { class: 'b s', onclick: shotCover }, 'Pas de code-barres'), torch, h('button', { class: 'b s', onclick: () => sheet.close() }, 'Arrêter')));
   stopCam = () => { on = false; stopCam = null; s.getTracks().forEach(t => t.stop()); }; v.srcObject = s; await v.play().catch(() => {});
   if (cap.focusMode?.includes('continuous')) tr.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
-  const t0 = Date.now(), P2 = [[.7, 1000], [1, 1100], [.45, 900]]; let n = 0;
+  const t0 = Date.now(), P2 = [[.7, 1000], [1, 1100], [.45, 900]]; let n = 0, zb = false;
+  const hit = c => { if (!on || !c) return; stopCam(); navigator.vibrate?.(60); scanned(c); };
   const tick = async () => {
-    if (!on) return; if (v.videoWidth) { const [k, m] = P2[n++ % 3]; let r = await native13(v); if (!on) return; if (!EAN.clean(r)) r = EAN.scan(grabData(crop(v, k, m))); const c = EAN.clean(r); if (c) { stopCam(); navigator.vibrate?.(60); return scanned(c); } if (r) tip.textContent = 'Ce code n’est pas celui d’un livre : cherche 978 ou 979.'; else if (Date.now() - t0 > 9000) tip.textContent = 'Toujours rien ? Éloigne un peu le livre pour que l’image soit nette, ou prends une photo.'; }
+    if (!on) return; if (v.videoWidth) { if (window.AIDE?.code && !zb) { zb = true; AIDE.code(grabData(crop(v, [1, .6][n % 2], 1280, n % 5 === 4 ? 45 : 0))).then(L => { zb = false; hit((L || []).map(EAN.clean).find(Boolean)); }, () => { zb = false; }); } const [k, m] = P2[n++ % 3]; let r = await native13(v); if (!on) return; if (!EAN.clean(r)) r = EAN.scan(grabData(crop(v, k, m))); const c = EAN.clean(r); if (c) { stopCam(); navigator.vibrate?.(60); return scanned(c); } if (r) tip.textContent = 'Ce code n’est pas celui d’un livre : cherche 978 ou 979.'; else if (Date.now() - t0 > 9000) tip.textContent = 'Toujours rien ? Éloigne un peu le livre pour que l’image soit nette, ou prends une photo.'; }
     setTimeout(tick, 90);
   }; tick();
 }
 async function shotCover() {
   const f = await pick('image/*', true); if (!f) return;
-  try { const blob = await jpeg(f, 1300), d = { title: 'Livre à identifier', auto: 1 }, status = await where({ ...d, coverUrl: URL.createObjectURL(blob) }); if (!status) return; const id = await addBook({ ...d, blob, status }); if (id) { detail(id); fillNow(id, blob); } } catch (e) { say(e.message || 'Cette image n’a pas pu être lue.', 1); }
+  try { const blob = await jpeg(f, 1300), d = { title: 'Livre à identifier', auto: 1, format: AF }, status = await where({ ...d, coverUrl: URL.createObjectURL(blob) }); if (!status) return; const id = await addBook({ ...d, blob, status }); if (id) { detail(id); fillNow(id, blob); } } catch (e) { say(e.message || 'Cette image n’a pas pu être lue.', 1); }
 }
 let job = 0;
 async function lookup(q) {
   if (q.isbn) return scanned(q.isbn); const me = ++job, ab = new AbortController(), L = [], box = h('div', {}), st = h('p', { class: 'soft', role: 'status' }, 'Recherche en cours…'), more = h('button', { class: 'b', hidden: true }, 'Pas dans la liste ? Chercher plus profond');
-  const row = b => h('button', { class: 'pickb', onclick: () => { job++; ab.abort(); added(b); } }, cover(b), h('span', {}, h('b', {}, b.title), h('span', { class: 'soft' }, [b.author, b.publisher, b.year].filter(Boolean).join(' · ')))), push = b => { if (me === job && L.length < 20 && !L.some(x => C.same(x, b))) { L.push(b); box.append(row(b)); st.textContent = 'Touche le bon livre.'; } };
+  const row = b => h('button', { class: 'pickb', onclick: () => { job++; ab.abort(); added({ ...b, format: AF }); } }, cover(b), h('span', {}, h('b', {}, b.title), h('span', { class: 'soft' }, [b.author, b.publisher, b.year].filter(Boolean).join(' · ')))), push = b => { if (me === job && L.length < 20 && !L.some(x => C.same(x, b))) { L.push(b); box.append(row(b)); st.textContent = 'Touche le bon livre.'; } };
   show('Lequel est-ce ?', st, box, more, h('button', { class: 'b s', onclick: () => { job++; ab.abort(); plain(); } }, `Ajouter « ${q.text} » tel quel`)); sheet.addEventListener('close', () => { if (me === job) { job++; ab.abort(); } }, { once: true });
-  const plain = () => added({ title: q.text, auto: 1 }), t = setTimeout(() => ab.abort(), C.wait), r = await C.search({ q: q.text, fr: true }, ab.signal, push); clearTimeout(t); if (me !== job) return; r.list.forEach(push);
+  const plain = () => added({ title: q.text, auto: 1, format: AF }), t = setTimeout(() => ab.abort(), C.wait), r = await C.search({ q: q.text, fr: true }, ab.signal, push); clearTimeout(t); if (me !== job) return; r.list.forEach(push);
   const deep = async () => { st.textContent = 'Je cherche plus profond : autres orthographes, petits éditeurs, autoédition… Cela peut prendre deux minutes.'; more.hidden = true; const t = setTimeout(() => ab.abort(), C.wait), r = await C.search({ q: q.text, fr: false, deep: true, list: L }, ab.signal, push); clearTimeout(t); if (me !== job) return; r.list.forEach(push); if (!L.length) { st.textContent = r.down ? C.err() : 'Toujours introuvable, même en cherchant plus loin.'; more.hidden = false; more.textContent = 'Réessayer'; } else st.textContent = 'Touche le bon livre.'; };
   more.onclick = deep; if (!L.length) deep(); else more.hidden = false;
 }
@@ -635,19 +659,19 @@ function form(d, id) {
     v.motif ||= r.motif; inf.textContent = n ? 'Fiche complétée : vérifie-la avant d’enregistrer.' : failed > 4 ? 'Les catalogues ne répondent pas. Réessaie plus tard.' : 'Rien de plus trouvé pour ce livre.';
   }
   const fo = h('select', { id: 'f-format' }, [['papier', 'Livre papier'], ['audio', 'Livre audio'], ['ebook', 'Ebook']].map(([k, t]) => h('option', { value: k }, t))); fo.value = v.format || (v.audio ? 'audio' : v.ebook ? 'ebook' : 'papier');
-  const st = h('select', { id: 'f-status' }, Object.entries(ST).map(([k, t]) => h('option', { value: k }, t))); st.value = v.status;
+  const st = h('select', { id: 'f-status' }, [['own', 'Ma bibliothèque'], ['envie', 'Ma wishlist']].map(([k, t]) => h('option', { value: k }, t))); st.value = v.status === 'envie' ? 'envie' : 'own';
   const ok = h('button', { class: 'b', onclick: save }, 'Enregistrer');
   async function save() {
     const n = {}; for (const [k, , t] of FL) { const x = $('f-' + k).value.trim(); n[k] = t === 'n' ? (parseInt(x) > 0 ? parseInt(x) : null) : x; }
     if (!n.title) { $('f-title').focus(); return say('Il manque le titre.', 1); }
     if (n.isbn) { const c = EAN.clean(n.isbn); if (!c) { $('f-isbn').focus(); return say('Cet ISBN semble incorrect. Corrige-le ou efface-le.', 1); } n.isbn = c; }
-    if (n.summary !== (o.summary || '')) n.sv = 2; n.status = st.value; n.format = fo.value; if (o.auto && n.title !== o.title) { n.auto = null; n.tried = null; } if (!blob && d.coverUrl) n.coverUrl = d.coverUrl; Object.assign(n, moves(o, n.status)); ok.disabled = true; ok.textContent = 'Enregistrement…'; let warn = '';
+    if (n.summary !== (o.summary || '')) n.sv = 2; n.status = st.value === 'envie' ? 'envie' : o.status && o.status !== 'envie' ? o.status : 'alire'; n.format = fo.value; if (o.auto && n.title !== o.title) { n.auto = null; n.tried = null; } if (!blob && d.coverUrl) n.coverUrl = d.coverUrl; Object.assign(n, moves(o, n.status)); ok.disabled = true; ok.textContent = 'Enregistrement…'; let warn = '';
     if (!blob && n.coverUrl) Object.assign(n, await grab(n.coverUrl));
     if (blob) try { Object.assign(n, await saveCover(blob)); } catch (e) { console.error(e); warn = " La photo de couverture n'a pas pu être gardée."; }
     try { let k = id; if (id) await patch(id, n); else { k = d.newId || nid(); await put(k, { ...n, ...(d.ebook ? { ebook: d.ebook } : {}), ...(v.motif ? { motif: v.motif } : {}), added: Date.now(), touched: Date.now() }); later(); } draft = null; toast('Livre enregistré.' + warn); sheet.close(); if (id) detail(k); } catch { ok.disabled = false; ok.textContent = 'Enregistrer'; }
   }
   show(id ? 'Modifier la fiche' : 'Nouveau livre', inf, h('div', { class: 'row', style: 'flex-wrap:nowrap' }, pv, h('button', { class: 'b s', onclick: async () => { const x = await pick('image/*'); if (x) { blob = x; draw(); } } }, v.coverData || v.coverUrl || blob ? 'Changer la couverture' : 'Ajouter une photo de couverture')),
-    f('title'), f('author'), id && fb, h('label', { class: 'fld' }, 'Rayon', fo), h('div', { class: 'two' }, h('label', { class: 'fld' }, 'Statut', st), h('label', { class: 'fld' }, 'Catégorie', gen(v.genre))), h('div', { class: 'two' }, f('pages'), f('year')), h('div', { class: 'two' }, f('publisher'), f('isbn')), f('summary'),
+    f('title'), f('author'), id && fb, h('label', { class: 'fld' }, 'Rayon', fo), h('div', { class: 'two' }, h('label', { class: 'fld' }, 'Où le ranger', st), h('label', { class: 'fld' }, 'Catégorie', gen(v.genre))), h('div', { class: 'two' }, f('pages'), f('year')), h('div', { class: 'two' }, f('publisher'), f('isbn')), f('summary'),
     h('p', { id: 'st', role: 'status' }), ok);
   draw(); let seen = ''; const typed = () => { draw(); const k = $('f-title').value.trim() + '|' + $('f-author').value.trim(); if (!id && k.length > 3 && k !== seen && !fb.disabled) { seen = k; auto(); } }; $('f-title').onchange = $('f-author').onchange = typed; if (d.auto) auto();
 }
@@ -655,20 +679,17 @@ const moves = (o, s) => s === o.status ? {} : { touched: Date.now(), ...(s === '
 
 function detail(id, soft) {
   const b = S.books.find(x => x.id === id); if (!b) return; if (soft && !sheet.open) return; S.open = id; draft = null;
-  const set = v => patch(id, v).then(() => { render(); detail(id, true); }, () => {}), p = pct(b), tw = twin(b), SG = Object.entries(ST).filter(([k]) => k !== 'envie' || b.status === 'envie');
+  const set = v => patch(id, v).then(() => { render(); detail(id, true); }, () => {}), p = pct(b), tw = twin(b);
   const lend = () => { const to = h('input', { id: 'l-to', placeholder: 'Prénom', autocomplete: 'off' }), since = h('input', { id: 'l-d', type: 'date', value: today() }); lb.replaceChildren(h('h3', {}, 'Prêter ce livre'), h('label', { class: 'fld' }, 'À qui', to), h('label', { class: 'fld' }, 'Depuis le', since), h('button', { class: 'b', onclick: () => { if (!to.value.trim()) return to.focus(); document.activeElement.blur(); set({ loan: { to: to.value.trim().slice(0, 80), since: since.value || today() } }); } }, 'Noter le prêt')); to.focus(); };
   const lb = h('div', { class: 'box' }, b.loan ? [h('p', {}, `Prêté à ${b.loan.to} depuis le ${fr(b.loan.since)}.`), h('button', { class: 'b', onclick: async () => { await back(b); detail(id, true); } }, 'Marquer comme rendu')] : h('button', { class: 'b s', onclick: lend }, 'Prêter'));
-  const pg = h('input', { id: 'd-page', type: 'number', inputmode: 'numeric', min: 0, value: b.page ?? '', 'aria-label': 'Page actuelle', onchange: e => { const n = Math.max(0, parseInt(e.target.value) || 0), v = b.pages ? Math.min(n, b.pages) : n; e.target.blur(); set({ page: v, pageAt: Date.now(), touched: Date.now() }); } });
   const dz = h('div', { class: 'row' }, h('button', { class: 'b s', onclick: () => form({}, id) }, 'Modifier la fiche'), h('button', { class: 'b s err', onclick: () => dz.replaceChildren(h('p', { style: 'flex:1 1 100%' }, 'Supprimer ce livre, ses notes et son fichier ? C’est définitif.'), h('button', { class: 'b s', onclick: () => detail(id, true) }, 'Garder'), h('button', { class: 'b', onclick: async () => { try { await del(id); fDel(id); b.audio?.files.forEach((_, i) => fDel(id + ':a' + i)); if (P?.id === id) stopAudio(); S.books = S.books.filter(x => x.id !== id); sheet.close(); toast('Livre supprimé.'); } catch {} } }, 'Supprimer')) }, 'Supprimer'));
   show(b.status === 'envie' ? 'Dans ta wishlist' : 'Ton livre', h('div', { class: 'dh' }, cover(b), h('div', {}, h('h2', {}, b.title), h('p', {}, b.author || 'Auteur inconnu'), h('p', { class: 'soft' }, [b.genre, b.publisher, b.year, b.pages && pl(b.pages, 'page'), b.minutes && hm(b.minutes) + ' d’écoute', b.narrator && 'lu par ' + b.narrator].filter(Boolean).join(' · ')), h('div', { class: 'stars', role: 'group', 'aria-label': 'Ta note', style: 'margin:6px 0 0 -8px' }, [1, 2, 3, 4, 5].map(n => h('button', { style: 'flex:0 1 44px', class: n <= (b.rating || 0) ? 'on' : '', 'aria-label': n + ' sur 5', 'aria-pressed': String(n === b.rating), onclick: () => set({ rating: b.rating === n ? null : n }) }, ic('star')))))),
     b.status === 'envie' && (tw ? h('div', { class: 'box' }, h('p', {}, 'Tu as déjà ce livre dans ta bibliothèque.'), h('div', { class: 'row' }, h('button', { class: 'b', onclick: () => detail(tw.id) }, 'L’ouvrir'), h('button', { class: 'b s', onclick: () => del(id).then(() => { S.books = S.books.filter(x => x.id !== id); sheet.close(); toast('Retiré de ta wishlist.'); }, () => {}) }, 'Retirer de ma wishlist'))) : h('button', { class: 'b g', onclick: () => own(id) }, 'Je l’ai : ranger dans ma bibliothèque')),
     S.busy.has(id) ? h('p', { class: 'wait', role: 'status' }, C.tell) : b.auto && h('div', { class: 'row' }, h('button', { class: 'b', onclick: () => choose(id, CH[id]) }, 'Trouver le bon livre'), h('button', { class: 'b s', onclick: () => fillNow(id) }, 'Relancer la recherche')),
-    !tw && h('div', { class: 'seg', role: 'group', 'aria-label': 'Statut', style: `grid-template-columns:repeat(${SG.length},minmax(0,1fr))` }, SG.map(([k, t]) => h('button', { 'aria-pressed': String(b.status === k), onclick: () => k !== b.status && set({ status: k, ...moves(b, k) }) }, stTxt(b, k)))),
-    (b.status === 'encours' || b.status === 'alire') && h('div', { class: 'box' }, h('h3', {}, p < 1 && b.status === 'alire' ? isAu(b) ? 'Pas encore écouté' : 'Pas encore commencé' : `${isAu(b) ? 'Écouté' : 'Lu'} à ${p} %`), bar(p), isAu(b) && b.audio ? null : h('div', { class: 'two' }, isAu(b) ? h('label', { class: 'fld' }, b.minutes ? `Minutes, sur ${b.minutes}` : 'Minutes écoutées', h('input', { id: 'd-amin', type: 'number', inputmode: 'numeric', min: 0, value: b.amin ?? '', onchange: e => { const n = Math.max(0, parseInt(e.target.value) || 0); e.target.blur(); set({ amin: b.minutes ? Math.min(n, b.minutes) : n, touched: Date.now() }); } })) : h('label', { class: 'fld' }, b.pages ? `Page, sur ${b.pages}` : 'Page actuelle', pg), h('label', { class: 'fld' }, 'Ou en %', h('input', { id: 'd-pc', type: 'number', inputmode: 'numeric', min: 0, max: 100, value: p || '', placeholder: '0', onchange: e => { const n = Math.max(0, Math.min(100, parseInt(e.target.value) || 0)); e.target.blur(); set({ ...(isAu(b) ? b.minutes ? { amin: Math.round(b.minutes * n / 100) } : { pcent: n, pageAt: Date.now() } : b.pages ? { page: Math.ceil(b.pages * n / 100), pageAt: Date.now() } : { pcent: n, pageAt: Date.now() }), touched: Date.now() }); } })))),
+    b.status !== 'envie' && step1(b, set, p),
     (b.status === 'encours' || b.status === 'lu') && dates(b, set),
     b.ebook ? h('button', { class: 'b g', onclick: () => read(id) }, b.pos ? 'Reprendre l’ebook' : 'Lire l’ebook') : b.status !== 'envie' && h('button', { class: 'b s', onclick: () => attach(id) }, 'Associer un ebook'),
     b.audio ? h('button', { class: 'b g', onclick: () => listen(id) }, b.apos ? 'Reprendre l’écoute' : 'Écouter') : b.status !== 'envie' && h('button', { class: 'b s', onclick: () => addAudio(id) }, 'Associer un livre audio'),
-    !(b.coverId || b.coverData || b.coverUrl) && h('div', { class: 'row' }, h('button', { class: 'b s', onclick: () => realCover(id) }, 'Mettre la vraie couverture'), out('Trouver l’image', 'https://www.google.com/search?tbm=isch&q=' + encodeURIComponent('couverture livre ' + b.title + ' ' + (b.author || '')))),
     b.summary && h('p', { style: 'white-space:pre-line' }, b.summary), sagaBox(b, () => { if (S.open === id) detail(id, true); }), !b.auto && h('div', { class: 'row' }, followBtn('auteur', (b.author || '').split(',')[0].trim()), b.publisher && !/autoédition|independent/i.test(b.publisher) && followBtn('editeur', b.publisher)),
     b.status === 'envie' && h('div', { class: 'box' }, h('h3', {}, 'Où l’acheter'), shops(b)), b.status !== 'envie' && lb,
     !isAu(b) && (b.status === 'envie' || inFmt(b, 'livre')) && h('div', { class: 'box' }, h('h3', {}, 'Prix'), +b.price?.v > 0 ? h('p', {}, h('b', {}, money(+b.price.v)), b.price.s && h('span', { class: 'soft' }, ` · ${b.price.s}`)) : h('p', { class: 'soft' }, pbusy.has(id) ? 'Je cherche le prix papier…' : b.pt2 ? 'Prix papier introuvable pour l’instant.' : 'Prix pas encore cherché.'),

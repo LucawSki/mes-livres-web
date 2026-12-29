@@ -1,5 +1,5 @@
 // Garde l'app utilisable sans Internet. Les livres ne passent jamais par ici.
-const V = 'mes-livres-87e2120bc0', F = ["./", "app.js", "audio.js", "catalogue.js", "dessins.js", "ean.js", "epub.js", "icone-180.png", "icone-192.png", "icone-512.png", "index.html", "manifest.webmanifest", "pdf.min.js", "pdf.worker.min.js", "titres.js"];
+const V = 'mes-livres-1919ede81a', F = ["./", "aide.js", "app.js", "audio.js", "catalogue.js", "dessins.js", "ean.js", "epub.js", "icone-180.png", "icone-192.png", "icone-512.png", "index.html", "lecteur.html", "manifest.webmanifest", "pdf.min.js", "pdf.worker.min.js", "relais.html", "titres.js"];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(F.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(K => Promise.all(K.filter(k => k.startsWith('mes-livres-') && k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => { const u = new URL(e.request.url); if (e.request.method !== 'GET' || u.origin !== location.origin) return; e.respondWith(caches.open(V).then(async c => await c.match(e.request, { ignoreSearch: true }) || (e.request.mode === 'navigate' && await c.match('./')) || fetch(e.request))); });
