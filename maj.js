@@ -14,6 +14,8 @@ if (sw) {
   sw.register('sw.js', { updateViaCache: 'none' }).then(r => { reg = r; last = Date.now(); r.update().catch(() => {}); }).catch(e => console.warn(e.message));
   // Rouvrir l'app depuis l'écran d'accueil ne recharge pas la page : on vérifie donc à chaque retour.
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { used = false; look(); } go(); });
+  // Répond au service worker : « je sais me mettre à jour seule, ne me recharge pas ».
+  sw.addEventListener('message', e => { if (e.data === 'maj?') e.ports[0]?.postMessage('oui'); });
   addEventListener('online', look); setInterval(look, 1800000);
 }
 let done; try { done = localStorage.getItem('maj'); localStorage.removeItem('maj'); } catch {}

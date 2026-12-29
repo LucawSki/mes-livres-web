@@ -48,7 +48,7 @@ async function boot() {
   if (!NAT && !app && /iPhone|iPad/.test(navigator.userAgent)) { $('msg').hidden = false; $('msg').textContent = "Avant d'ajouter tes livres : touche Partager, puis « Sur l'écran d'accueil », et ouvre l'app depuis son icône. Sinon ils peuvent s'effacer."; }
   if (!app && !/iPhone|iPad/.test(navigator.userAgent)) addEventListener('beforeinstallprompt', e => { e.preventDefault(); $('msg').hidden = false; $('msg').replaceChildren('Installe Mes livres sur ton téléphone. ', h('button', { class: 'b', style: 'min-height:40px;padding:6px 14px;margin-left:8px', onclick: async () => { $('msg').hidden = true; await e.prompt(); } }, 'Installer')); });
   navigator.storage?.persist?.().catch(() => {});
-  try { await reload(); } catch (e) { console.error(e); $('msg').hidden = false; $('msg').textContent = "Le stockage est bloqué sur cet appareil. Quitte la navigation privée puis rouvre l'app."; S.ready = true; render(); }
+  try { await reload(); note(); } catch (e) { console.error(e); $('msg').hidden = false; $('msg').textContent = "Le stockage est bloqué sur cet appareil. Quitte la navigation privée puis rouvre l'app."; S.ready = true; render(); }
 }
 
 /* ---------- Fichiers ebook, gardés sur l'appareil ---------- */
@@ -158,7 +158,7 @@ const headRow = (t, lab, f) => h('div', { class: 'yr hr' }, h('h2', {}, t), lab 
 const toTab = (t, x) => { S.tab = t; if (x != null && t === 'monde') { X.cat = x; X.q = ''; Object.assign(X, { list: [], note: '', busy: false, done: false, more: false }); } render(); scrollTo(0, 0); };
 function accueil() {
   const v = $('view');
-  if (!S.books.length) return v.replaceChildren(empty('Ton étagère est prête', 'Photographie le code-barres au dos d’un livre, sa couverture, ou importe un ebook ou un livre audio.', 'Ajouter mon premier livre', addSheet), h('div', { class: 'empty', style: 'padding-top:0' }, h('button', { class: 'b g', onclick: () => toTab('monde', '@find') }, 'Trouve-moi un livre')));
+  if (!S.books.length) return v.replaceChildren(empty('Ton étagère est prête', 'Photographie le code-barres au dos d’un livre, sa couverture, ou importe un ebook ou un livre audio.', 'Ajouter mon premier livre', addSheet), h('div', { class: 'empty', style: 'padding-top:0' }, h('button', { class: 'b g', onclick: () => toTab('monde', '@find') }, 'Trouve-moi un livre'), !NAT && h('button', { class: 'b s', style: 'margin-top:12px', onclick: moveIn }, 'Récupérer mes livres')));
   const N = fresh2().slice(0, 3), cur = S.books.filter(b => b.status === 'encours').sort((a, b) => (b.touched || 0) - (a.touched || 0)).slice(1), next = sequels().slice(0, 12), hid = b => mine(b) || (S.set.nope || []).includes(b.title), R = (rab && rlive.length ? rlive : S.reco.livre?.list || []).filter(b => !hid(b)).slice(0, 12), todo = S.books.filter(b => b.status === 'alire').sort((a, b) => (b.added || 0) - (a.added || 0)), wish = S.books.filter(b => b.status === 'envie' && !twin(b)), y = today().slice(0, 4), g = S.set.goals?.[y] || 0, done = S.books.filter(b => b.status === 'lu' && (b.finished || '').startsWith(y)).length, out1 = S.books.filter(b => b.loan);
   v.replaceChildren(h('section', { class: 'home' },
     h('button', { class: 'cta', onclick: () => toTab('monde', '@find') }, h('div', {}, h('b', {}, 'Trouve-moi un livre'), h('span', {}, 'Quelques questions, puis des livres choisis pour toi')), ic('d')),
@@ -420,7 +420,7 @@ function stats() {
     h('label', { class: 'sw' }, h('input', { type: 'checkbox', id: 'autofill', checked: !S.set.noauto, onchange: e => { S.set = { ...S.set, noauto: !e.target.checked }; put('settings', S.set).catch(() => {}); if (e.target.checked) later(); } }), 'Compléter mes livres tout seul'),
     h('h2', {}, 'Clé Google Livres'), h('p', { class: 'soft', style: 'margin-bottom:10px' }, 'Facultative et gratuite. Google limite fortement les recherches sans clé ; avec la tienne, tu as plus de descriptions, d’images et de prix. Elle reste sur ce téléphone.'),
     h('div', { class: 'row', style: 'flex-wrap:nowrap' }, h('input', { id: 'gkey', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', placeholder: 'Colle ta clé ici', 'aria-label': 'Clé Google Livres', value: S.set.gkey || '' }), h('button', { class: 'b', style: 'flex:0 0 auto', onclick: saveKey }, 'Enregistrer')),
-    h('h2', {}, 'Sauvegarde'), h('div', { class: 'row' }, h('button', { class: 'b s', onclick: exp }, 'Exporter mes fiches'), h('button', { class: 'b s', onclick: imp }, 'Restaurer un export')), h('p', { class: 'soft', style: 'margin-top:10px' }, 'Tes livres sont à toi : ils restent sur cet appareil et personne d’autre ne les voit. Seules les recherches (titre, auteur, ISBN) partent vers les catalogues de livres. Si tu supprimes l’app ou effaces les données du navigateur, tout est perdu : exporte de temps en temps vers Fichiers ou iCloud. L’export contient fiches, notes, prêts et photos, sans les ebooks. ' + (S.set.saved ? 'Dernier export le ' + fr(S.set.saved) + '.' : 'Aucun export pour l’instant.'))));
+    h('h2', {}, 'Sauvegarde'), h('div', { class: 'row' }, h('button', { class: 'b s', onclick: exp }, 'Exporter mes fiches'), h('button', { class: 'b s', onclick: imp }, 'Restaurer un export'), !NAT && h('button', { class: 'b s', onclick: moveOut }, 'Copier mes livres'), !NAT && h('button', { class: 'b s', onclick: moveIn }, 'Récupérer mes livres')), h('p', { class: 'soft', style: 'margin-top:10px' }, 'Tes livres sont à toi : ils restent sur cet appareil et personne d’autre ne les voit. Seules les recherches (titre, auteur, ISBN) partent vers les catalogues de livres. Si tu supprimes l’app ou effaces les données du navigateur, tout est perdu : exporte de temps en temps vers Fichiers ou iCloud. L’export contient fiches, notes, prêts et photos, sans les ebooks. ' + (S.set.saved ? 'Dernier export le ' + fr(S.set.saved) + '.' : 'Aucun export pour l’instant.'))));
   spent(); if (!S.set.noauto) findPrices();
 }
 async function saveKey() {
@@ -518,18 +518,42 @@ async function exp() {
     if (NAT) { if (await native('share', { name, text: await f.text() }) !== 'ok') return; }
     else if (navigator.canShare?.({ files: [f] }) && matchMedia('(pointer:coarse)').matches) await navigator.share({ files: [f] });
     else { const u = URL.createObjectURL(f), a = h('a', { href: u, download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 9000); }
-    await put('settings', { ...S.set, saved: today() });
+    await put('settings', { ...S.set, saved: today() }); note();
   } catch { toast('Export annulé.'); }
 }
 async function imp() {
-  const f = await pick('.json,application/json'); if (!f) return;
+  const f = await pick('.json,application/json'); if (!f) return; return ingest(await f.text());
+}
+/** Ajoute les fiches d'une sauvegarde sans toucher à celles déjà là. */
+async function ingest(text) {
   try {
-    const o = JSON.parse(await f.text()); if (o.app !== 'meslivres' || !Array.isArray(o.books)) throw 0;
+    const o = JSON.parse(text.trim().replace(/^MESLIVRES/, '')); if (o.app !== 'meslivres' || !Array.isArray(o.books)) throw 0;
     const have = new Set(S.books.map(b => b.id)), N = o.books.filter(b => b && b.title && /^\w+$/.test(b.id) && !have.has(b.id));
     for (const { id, ...b } of N) await put(id, b);
     if (o.settings && !S.set.goals) await put('settings', { ...o.settings, ...S.set });
-    toast(N.length ? pl(N.length, 'fiche') + (N.length > 1 ? ' restaurées.' : ' restaurée.') : 'Toutes ces fiches sont déjà là.');
-  } catch { toast("Ce fichier n'est pas un export de Mes livres."); }
+    toast(N.length ? pl(N.length, 'fiche') + (N.length > 1 ? ' restaurées.' : ' restaurée.') : 'Toutes ces fiches sont déjà là.'); note(); return true;
+  } catch { toast("Ce n'est pas une sauvegarde de Mes livres."); return false; }
+}
+/* Sur iPhone, Safari et l'icône de l'écran d'accueil ont chacun leur propre mémoire : on aide à passer de l'un à l'autre. */
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1), APP = matchMedia('(display-mode: standalone)').matches || !!navigator.standalone, LOOSE = !NAT && IOS && !APP;
+const box = (...k) => { const p = $('pop'); p.replaceChildren(...k); if (p.open) p.close(); p.showModal(); return p; };
+const etapes = (...L) => h('ol', { class: 'steps' }, L.map(t => h('li', {}, t)));
+function moveOut() {
+  const t = 'MESLIVRES' + JSON.stringify({ app: 'meslivres', books: S.books, settings: { ...S.set, gkey: undefined } }), b = h('button', { class: 'b', onclick: async () => { try { await navigator.clipboard.writeText(t); b.textContent = 'Copié. Ouvre maintenant l’icône'; } catch { toast('Copie refusée. Utilise le fichier.'); } } }, 'Copier mes livres');
+  box(h('h2', {}, 'Mettre mes livres dans l’icône'), etapes('Touche « Copier mes livres ».', 'Pas encore d’icône ? Touche Partager, puis « Sur l’écran d’accueil ».', 'Ouvre « Mes livres » depuis son icône, puis touche « Récupérer mes livres ».'), b, h('button', { class: 'b s', onclick: exp }, 'Passer par un fichier'), h('button', { class: 'b s', onclick: () => $('pop').close() }, 'Fermer'), h('p', { class: 'soft' }, 'Les fichiers ebook et audio ne suivent pas, il faudra les réimporter.'));
+}
+function moveIn() {
+  const go = async t => { if (await ingest(t)) $('pop').close(); }, a = h('textarea', { id: 'colle', rows: 2, placeholder: 'Ou colle ici', 'aria-label': 'Colle tes livres ici', oninput: () => { if (a.value.trim().endsWith('}')) go(a.value); } });
+  box(h('h2', {}, 'Récupérer mes livres'), h('p', {}, IOS ? 'Tes livres sont restés là où tu les as ajoutés : Safari, ou une ancienne icône. Ne supprime rien.' : 'Tes livres sont restés dans le navigateur où tu les as ajoutés.'), etapes(IOS ? 'Ouvre le lien dans Safari, ou ouvre l’ancienne icône.' : 'Ouvre le lien dans ce navigateur.', 'Si tes livres y sont, va dans Bilan, puis « Copier mes livres ».', 'Reviens ici et touche « Coller ».'), h('button', { class: 'b', onclick: async () => { try { await go(await navigator.clipboard.readText()); } catch { a.focus(); toast('Appuie longtemps dans la case, puis Coller.'); } } }, 'Coller'), a, h('button', { class: 'b s', onclick: async () => { if (await imp()) $('pop').close(); } }, 'Choisir un fichier de sauvegarde'), h('button', { class: 'b s', onclick: () => $('pop').close() }, 'Fermer'));
+}
+/** Bandeau du haut : livres coincés dans Safari, sinon rappel de sauvegarde. */
+function note() {
+  if (NAT) return; const m = $('msg'), n = S.books.length, btn = (t, f) => h('button', { class: 'b', style: 'min-height:44px;padding:6px 14px;margin:6px 4px 0', onclick: f }, t);
+  if (m.dataset.n) { m.hidden = true; delete m.dataset.n; } if (!n) return;
+  const put2 = (...k) => { m.dataset.n = 1; m.hidden = false; m.replaceChildren(...k); };
+  if (LOOSE) return put2((n > 1 ? `Tes ${n} livres sont` : 'Ton livre est') + ' dans Safari, pas dans l’icône. Safari peut les effacer. ', h('br'), btn('Mettre mes livres dans l’icône', moveOut));
+  const old = S.set.saved ? (Date.now() - day(S.set.saved)) / 864e5 : 99, wait = S.set.later && today() < S.set.later;
+  if (n >= 3 && old >= 7 && !wait) put2(S.set.saved ? 'Ta dernière sauvegarde a plus d’une semaine. ' : 'Tes livres n’ont pas encore de sauvegarde. ', h('br'), btn('Sauvegarder', exp), btn('Plus tard', async () => { const d = new Date(Date.now() + 3 * 864e5); await put('settings', { ...S.set, later: d.toISOString().slice(0, 10) }); note(); }));
 }
 
 /* ---------- Panneau ---------- */
@@ -559,6 +583,7 @@ let AF = 'papier'; // format choisi pour l'ajout en cours
 const fmtOf = b => b.format || (b.audio ? 'audio' : b.ebook ? 'ebook' : 'papier');
 /** Demande d'abord ce qu'on ajoute ; la suite dépend de la réponse. */
 function kindOf(paper) {
+  if (LOOSE && !kindOf.ok) return box(h('h2', {}, 'Installe d’abord l’app'), h('p', {}, 'Dans Safari, tes livres peuvent s’effacer et ne passeront pas dans l’icône.'), etapes('Touche Partager dans Safari (parfois caché derrière •••).', 'Choisis « Sur l’écran d’accueil ».', 'Ouvre « Mes livres » depuis son icône et ajoute tes livres là.'), h('button', { class: 'b', onclick: () => $('pop').close() }, 'D’accord'), h('button', { class: 'b s', onclick: () => { kindOf.ok = 1; kindOf(paper); } }, 'Continuer dans Safari quand même'));
   S.open = null; draft = null; job++; if (sheet.open) sheet.close(); window.AIDE?.warm?.(); const p = $('pop'), go = (k, f) => () => { AF = k; p.close(); f(); };
   p.replaceChildren(h('h2', {}, 'Qu’est-ce que tu ajoutes ?'), big('livre', 'Un livre papier', 'Scan du code-barres au dos', go('papier', paper || addBy)), big('ebook', 'Un ebook', 'Fichier EPUB ou PDF, ou recherche', go('ebook', addBy)), big('casque', 'Un livre audio', 'Fichiers MP3 ou M4B, ou recherche', go('audio', addBy)), h('button', { class: 'b s', onclick: () => p.close() }, 'Annuler')); if (p.open) p.close(); p.showModal();
 }
