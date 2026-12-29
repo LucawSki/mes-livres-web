@@ -91,7 +91,8 @@ async function apple(o, sg) {
 }
 function fromA(v) {
   const au = v.wrapperType === 'audiobook', sum = str(v.description, 4000), r = rate(v.averageUserRating, v.userRatingCount), p = au ? v.collectionPrice : v.price ?? v.trackPrice, art = String(v.artworkUrl100 || '');
-  return { lang: talk(sum), title: str(v.trackName || v.collectionName, 300).replace(/\s*\((?:unabridged|version intégrale|non abrégé)\)/i, ''), author: str(v.artistName, 200).replace(/\s*&\s*/g, ', '), year: yr(v.releaseDate), date: String(v.releaseDate || '').slice(0, 10), genre: detect((/dark romance|romantasy|new romance/i.exec(v.trackName + ' ' + sum) || [''])[0] + ' ' + (v.genres || [v.primaryGenreName]).filter(x => x && !/^(livres|books)$/i.test(x)).join(' ; ')), summary: sum, sumSrc: sum && 'Apple Books', coverUrl: /^https:\/\/[\w.-]+\.mzstatic\.com\//.test(art) ? art.replace(/\/\d+x\d+bb(?:-\d+)?\.(?:jpg|png|webp)$/, '/600x600bb.jpg') : '', ebookPrice: p >= 0 && /^[A-Z]{3}$/.test(v.currency) ? [+p, v.currency] : null, ebookSrc: 'Apple Books', rates: r ? { 'Apple Books': r } : null };
+  const G = (v.genres || [v.primaryGenreName]).join(' '), hot = /[\u{1F346}\u{1F351}\u{1F608}\u{1F51E}\u{1F4A6}]/u.test(v.trackName || '') || /érotisme|erotica/i.test(G) || (/romance érotique/i.test(G) && !(+v.userRatingCount >= 50));
+  return { hot, lang: talk(sum), title: str(v.trackName || v.collectionName, 300).replace(/\s*\((?:unabridged|version intégrale|non abrégé)\)/i, ''), author: str(v.artistName, 200).replace(/\s*&\s*/g, ', '), year: yr(v.releaseDate), date: String(v.releaseDate || '').slice(0, 10), genre: detect((/dark romance|romantasy|new romance/i.exec(v.trackName + ' ' + sum) || [''])[0] + ' ' + (v.genres || [v.primaryGenreName]).filter(x => x && !/^(livres|books)$/i.test(x)).join(' ; ')), summary: sum, sumSrc: sum && 'Apple Books', coverUrl: /^https:\/\/[\w.-]+\.mzstatic\.com\//.test(art) ? art.replace(/\/\d+x\d+bb(?:-\d+)?\.(?:jpg|png|webp)$/, '/600x600bb.jpg') : '', ebookPrice: p >= 0 && /^[A-Z]{3}$/.test(v.currency) ? [+p, v.currency] : null, ebookSrc: 'Apple Books', rates: r ? { 'Apple Books': r } : null };
 }
 /** Une seule fiche par livre, en gardant le titre français quand il existe. */
 function blend(L) {
@@ -158,7 +159,8 @@ async function search({ q = '', cat = '', sort = 'pop', fr = true, page = 0, aud
   const R = await Promise.all(J); if (bn) { J.push(bn); R.push((R.some(r => r.length) ? await soft(bn, 800) : await bn) || []); } const full = R[0].length >= 20 || R.some((r, i) => i && r.length >= 20), rows = L => { const o = []; for (let i = 0; i < Math.max(0, ...L.map(r => r.length)); i++) for (const r of L) if (r[i]) o.push(r[i]); return o; };
   // En français : les éditions étrangères sont écartées, sauf si rien d'autre n'existe.
   let all = rows(R), wide = false, L = fr && !isbn ? all.filter(b => !b.lang || b.lang === 'fr') : all; if (fr && !L.length && !page && !sg?.aborted) { L = all.concat(await olq(false).catch(() => [])); wide = L.length > 0; }
-  const out = blend(L);
+  // Les livres érotiques peu connus ne sont jamais proposés ; on les trouve seulement en tapant leur titre.
+  const typed = TITRES.flat(q), out = blend(isbn ? L : L.filter(b => !b.hot || (typed && typed.includes(TITRES.flat(b.title.split(/ ?[:(]/)[0])))));
   if (sort === 'note') { const v = b => Math.max(0, ...Object.values(b.rates || {}).map(([a, k]) => (a * k + 3.5 * 10) / (k + 10))); out.sort((a, b) => v(b) - v(a)); } else if (sort === 'neuf') out.sort((a, b) => (b.year || 0) - (a.year || 0)); else if (t && !isbn) { const v = new Map(out.map(b => [b, Math.round(fit(b, q) * 4) * 10 + Math.log10(1 + Math.max(0, ...Object.values(b.rates || {}).map(r => r[1])))])); out.sort((a, b) => v.get(b) - v.get(a)); }
   if (cat) out.forEach(b => b.genre = cat);
   return { list: out, more: full, wide, failed: ko, down: ko >= J.length };

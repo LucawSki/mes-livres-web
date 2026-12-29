@@ -69,7 +69,8 @@ function cover(b, tag) {
   const e = h('span', { class: 'cv' });
   const src = /^data:image\/jpeg;/.test(b.coverData || '') ? b.coverData : /^(blob:|https:)/.test(b.coverUrl || '') ? b.coverUrl : null;
   const draw = () => { const a = DESSINS.draw(b); e.style.color = a.ink; e.append(a.svg, h('span', { class: 't' }, b.title), h('span', { class: 'a' }, b.author || '')); };
-  if (src) e.append(h('img', { src, alt: '', loading: 'lazy', onerror: ev => { ev.target.remove(); draw(); } })); else draw();
+  // Le dessin sert d'attente : la vraie couverture vient par-dessus quand elle est chargée.
+  draw(); if (src) e.append(h('img', { src: src.replace(/^(https:\/\/covers\.openlibrary\.org\/b\/id\/\d+)-L\.jpg$/, '$1-M.jpg'), alt: '', loading: 'lazy', style: 'position:absolute;inset:0', onload: ev => { if (ev.target.naturalWidth < 20) ev.target.remove(); else e.classList.add('vrai'); }, onerror: ev => ev.target.remove() }));
   if (tag) e.append(h('span', { class: 'tag' }, tag));
   return e;
 }
