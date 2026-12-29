@@ -47,7 +47,7 @@ async function boot() {
   const app = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   if (!NAT && !app && /iPhone|iPad/.test(navigator.userAgent)) { $('msg').hidden = false; $('msg').textContent = "Avant d'ajouter tes livres : touche Partager, puis « Sur l'écran d'accueil », et ouvre l'app depuis son icône. Sinon ils peuvent s'effacer."; }
   if (!app && !/iPhone|iPad/.test(navigator.userAgent)) addEventListener('beforeinstallprompt', e => { e.preventDefault(); $('msg').hidden = false; $('msg').replaceChildren('Installe Mes livres sur ton téléphone. ', h('button', { class: 'b', style: 'min-height:40px;padding:6px 14px;margin-left:8px', onclick: async () => { $('msg').hidden = true; await e.prompt(); } }, 'Installer')); });
-  navigator.storage?.persist?.().catch(() => {}); if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(e => console.warn(e.message));
+  navigator.storage?.persist?.().catch(() => {});
   try { await reload(); } catch (e) { console.error(e); $('msg').hidden = false; $('msg').textContent = "Le stockage est bloqué sur cet appareil. Quitte la navigation privée puis rouvre l'app."; S.ready = true; render(); }
 }
 
